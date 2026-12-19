@@ -187,7 +187,7 @@ export function AccountsPayableEditDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Editar conta</DialogTitle>
           </DialogHeader>
@@ -337,7 +337,9 @@ export function AccountsPayableEditDialog({
                 </div>
               </div>
 
-              <DialogFooter>
+              {/* Fixo no rodapé da janela: com o formulário maior que a tela,
+                  os botões continuam visíveis sem precisar rolar até o fim. */}
+              <DialogFooter className="bg-popover sticky -bottom-6 -mx-6 border-t px-6 py-3">
                 <Button
                   type="button"
                   variant="outline"
