@@ -15,10 +15,12 @@ export function AccountsPayableFormDialog({
   open,
   onOpenChange,
   initialValues,
+  hiddenCategoryIds,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialValues?: Partial<AccountsPayableFormValues>;
+  hiddenCategoryIds?: readonly string[];
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -30,6 +32,7 @@ export function AccountsPayableFormDialog({
         {open && (
           <AccountsPayableForm
             initialValues={initialValues}
+            hiddenCategoryIds={hiddenCategoryIds}
             onSuccess={() => onOpenChange(false)}
             onCancel={() => onOpenChange(false)}
           />

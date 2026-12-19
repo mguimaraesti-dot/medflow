@@ -83,10 +83,13 @@ export function AccountsPayableForm({
   onSuccess,
   onCancel,
   initialValues,
+  hiddenCategoryIds,
 }: {
   onSuccess?: () => void;
   onCancel?: () => void;
   initialValues?: Partial<AccountsPayableFormValues>;
+  /** Categorias que o usuário não pode usar (perfil Administrativo) — o backend também recusa. */
+  hiddenCategoryIds?: readonly string[];
 }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isRecurring, setIsRecurring] = useState(false);
@@ -97,7 +100,12 @@ export function AccountsPayableForm({
   const [attachments, setAttachments] = useState<File[]>([]);
   const createAccountsPayable = useCreateAccountsPayable();
   const uploadAttachment = useUploadAccountsPayableAttachment();
-  const { data: categories } = useCategories("OUT");
+  const { data: allCategories } = useCategories("OUT");
+  const categories = hiddenCategoryIds
+    ? allCategories?.filter(
+        (category) => !hiddenCategoryIds.includes(category.id),
+      )
+    : allCategories;
 
   const {
     register,

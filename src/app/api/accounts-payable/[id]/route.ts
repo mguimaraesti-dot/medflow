@@ -10,6 +10,7 @@ import { deleteAccountsPayableSchema } from "@/features/accounts-payable/applica
 import { updateAccountsPayableUseCase } from "@/features/accounts-payable/application/update-accounts-payable.use-case";
 import { softDeleteAccountsPayableUseCase } from "@/features/accounts-payable/application/soft-delete-accounts-payable.use-case";
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 
@@ -42,6 +43,7 @@ export async function PATCH(
       user.id,
       user.organizationId,
       { accountsPayableRepository },
+      resolveAccountsPayableVisibility(user.permissions),
     );
 
     return NextResponse.json({ data: toAccountsPayableResponseDTO(result) });

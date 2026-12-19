@@ -23,6 +23,15 @@ export const PERMISSIONS = {
   PAYABLE_READ: "payable:read",
   /** Excluir (soft delete) e restaurar contas — exclusivo de Administrador. */
   PAYABLE_DELETE: "payable:delete",
+  /**
+   * Visão completa de Contas a Pagar: contas pagas/canceladas, as
+   * categorias restritas (`RESTRICTED_PAYABLE_CATEGORY_IDS`) e os
+   * cadastros de apoio (Beneficiários, Categorias). Quem tem só
+   * `payable:read` sem esta (perfil Administrativo) enxerga apenas
+   * contas em aberto (pendentes/vencidas) fora das categorias restritas
+   * — filtro aplicado no backend (ver `accounts-payable-visibility.ts`).
+   */
+  PAYABLE_READ_ALL: "payable:read-all",
 
   TREASURY_SANGRIA: "treasury:sangria",
   TREASURY_MANUAL_ADJUSTMENT: "treasury:manual-adjustment",
@@ -73,9 +82,25 @@ export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
  *   si não grava nenhum registro de auditoria/histórico hoje (rotas em
  *   `/api/reports/status-report-*` só leem do banco), então não existe
  *   nenhuma escrita "consequência de consultar" pra liberar à parte.
+ * - Administrativo: acesso SOMENTE a Caixa Recepção, Contas a Pagar e
+ *   Tesouraria (pedido explícito). Caixa igual à Recepcionista (abre,
+ *   fecha, reabre, lança — sem estornar). Tesouraria: vê, recebe
+ *   sangria e confirma/rejeita a conferência do fechamento — sem
+ *   Ajuste Manual/Retirada. Contas a Pagar: cadastra e edita contas
+ *   (e cadastra beneficiário pelo atalho do formulário), mas sem
+ *   `PAYABLE_READ_ALL` — não vê contas pagas/canceladas nem as
+ *   categorias Salários, Salário + beneficio e Freelancer — e sem
+ *   PAY/DELETE (não paga, não cancela, não exclui). Sem DASHBOARD_READ
+ *   → sem Dashboard/Relatórios e sem acesso ao relatorio-exames.
  */
 export const ROLE_PERMISSIONS: Record<
-  "ADMIN" | "OWNER" | "SECRETARY" | "FINANCE" | "ACCOUNTANT" | "DIRECTOR",
+  | "ADMIN"
+  | "OWNER"
+  | "SECRETARY"
+  | "FINANCE"
+  | "ACCOUNTANT"
+  | "DIRECTOR"
+  | "ADMINISTRATIVE",
   PermissionKey[]
 > = {
   ADMIN: [
@@ -89,6 +114,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.PAYABLE_CREATE,
     PERMISSIONS.PAYABLE_PAY,
     PERMISSIONS.PAYABLE_READ,
+    PERMISSIONS.PAYABLE_READ_ALL,
     PERMISSIONS.PAYABLE_DELETE,
     PERMISSIONS.TREASURY_SANGRIA,
     PERMISSIONS.TREASURY_MANUAL_ADJUSTMENT,
@@ -107,6 +133,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.PAYABLE_CREATE,
     PERMISSIONS.PAYABLE_PAY,
     PERMISSIONS.PAYABLE_READ,
+    PERMISSIONS.PAYABLE_READ_ALL,
     PERMISSIONS.TREASURY_SANGRIA,
     PERMISSIONS.TREASURY_MANUAL_ADJUSTMENT,
     PERMISSIONS.TREASURY_CONFIRM_MOVEMENT,
@@ -124,6 +151,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.PAYABLE_CREATE,
     PERMISSIONS.PAYABLE_PAY,
     PERMISSIONS.PAYABLE_READ,
+    PERMISSIONS.PAYABLE_READ_ALL,
     PERMISSIONS.TREASURY_SANGRIA,
     PERMISSIONS.TREASURY_CONFIRM_MOVEMENT,
     PERMISSIONS.DASHBOARD_READ,
@@ -141,6 +169,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.CASH_FLOW_READ,
     PERMISSIONS.CASH_REGISTER_READ,
     PERMISSIONS.PAYABLE_READ,
+    PERMISSIONS.PAYABLE_READ_ALL,
     PERMISSIONS.DASHBOARD_READ,
   ],
   /** Só leitura + relatórios — ver comentário acima do tipo. Lista curta de propósito. */
@@ -148,7 +177,21 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.CASH_FLOW_READ,
     PERMISSIONS.CASH_REGISTER_READ,
     PERMISSIONS.PAYABLE_READ,
+    PERMISSIONS.PAYABLE_READ_ALL,
     PERMISSIONS.DASHBOARD_READ,
+  ],
+  /** Caixa (como Recepcionista) + Contas a Pagar restrito + Tesouraria operacional — ver comentário acima do tipo. Nunca ganha PAYABLE_READ_ALL. */
+  ADMINISTRATIVE: [
+    PERMISSIONS.CASH_FLOW_CREATE,
+    PERMISSIONS.CASH_FLOW_READ,
+    PERMISSIONS.CASH_REGISTER_OPEN,
+    PERMISSIONS.CASH_REGISTER_CLOSE,
+    PERMISSIONS.CASH_REGISTER_REOPEN,
+    PERMISSIONS.CASH_REGISTER_READ,
+    PERMISSIONS.PAYABLE_CREATE,
+    PERMISSIONS.PAYABLE_READ,
+    PERMISSIONS.TREASURY_SANGRIA,
+    PERMISSIONS.TREASURY_CONFIRM_MOVEMENT,
   ],
 };
 
@@ -165,6 +208,7 @@ const ROLE_LABELS: Record<string, string> = {
   OWNER: "Gerente",
   SECRETARY: "Recepcionista",
   DIRECTOR: "Diretor",
+  ADMINISTRATIVE: "Administrativo",
 };
 
 export function getRoleLabel(roleName: string): string {
@@ -177,6 +221,7 @@ export const VISIBLE_ROLE_NAMES = [
   "OWNER",
   "SECRETARY",
   "DIRECTOR",
+  "ADMINISTRATIVE",
 ] as const;
 
 /**

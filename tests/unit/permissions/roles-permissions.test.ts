@@ -7,12 +7,16 @@ import {
 describe("ROLE_PERMISSIONS", () => {
   // Dupla conferência do Motor de Tesouraria removida — Secretária ganhou
   // autonomia pra reabrir o caixa sozinha (sempre com justificativa).
-  it("ADMIN e SECRETARY têm permissão para reabrir o caixa", () => {
+  it("ADMIN, SECRETARY e ADMINISTRATIVE têm permissão para reabrir o caixa", () => {
     const rolesWithReopen = Object.entries(ROLE_PERMISSIONS)
       .filter(([, perms]) => perms.includes(PERMISSIONS.CASH_REGISTER_REOPEN))
       .map(([role]) => role);
 
-    expect(rolesWithReopen.sort()).toEqual(["ADMIN", "SECRETARY"]);
+    expect(rolesWithReopen.sort()).toEqual([
+      "ADMIN",
+      "ADMINISTRATIVE",
+      "SECRETARY",
+    ]);
   });
 
   it("Secretária não pode confirmar pagamento nem estornar lançamentos, mas pode fechar caixa", () => {

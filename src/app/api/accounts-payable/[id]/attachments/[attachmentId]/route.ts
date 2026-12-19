@@ -10,6 +10,8 @@ import { deleteAccountsPayableAttachmentUseCase } from "@/features/accounts-paya
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
 import { PrismaAccountsPayableAttachmentRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable-attachment.repository";
 import { GoogleDriveAttachmentStorage } from "@/features/accounts-payable/infrastructure/google-drive-attachment-storage";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
+import { assertAccountsPayableVisibleUseCase } from "@/features/accounts-payable/application/assert-accounts-payable-visible.use-case";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 const attachmentRepository = new PrismaAccountsPayableAttachmentRepository();
@@ -32,6 +34,13 @@ export async function GET(
       throw new ForbiddenError("baixar anexo sem organização vinculada");
     }
     const { id, attachmentId } = await params;
+
+    await assertAccountsPayableVisibleUseCase(
+      id,
+      user.organizationId,
+      resolveAccountsPayableVisibility(user.permissions),
+      { accountsPayableRepository },
+    );
 
     const { attachment, stream, mimeType } =
       await downloadAccountsPayableAttachmentUseCase(
@@ -85,6 +94,13 @@ export async function DELETE(
       throw new ForbiddenError("excluir anexo sem organização vinculada");
     }
     const { id, attachmentId } = await params;
+
+    await assertAccountsPayableVisibleUseCase(
+      id,
+      user.organizationId,
+      resolveAccountsPayableVisibility(user.permissions),
+      { accountsPayableRepository },
+    );
 
     await deleteAccountsPayableAttachmentUseCase(
       id,

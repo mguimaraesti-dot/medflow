@@ -1,12 +1,19 @@
 import { prisma } from "@/core/database/prisma.client";
 import { logger } from "@/core/logger/logger";
 import {
+  ForbiddenError,
   NotFoundError,
   PayableAlreadyProcessedError,
 } from "@/core/errors/domain-error";
 import type { AccountsPayableRepository } from "../domain/accounts-payable.repository";
 import type { AccountsPayable } from "../domain/accounts-payable.entity";
 import type { UpdateAccountsPayableInput } from "./dtos/update-accounts-payable.dto";
+import {
+  FULL_ACCOUNTS_PAYABLE_VISIBILITY,
+  isAccountsPayableVisible,
+  isCategoryAllowed,
+  type AccountsPayableVisibility,
+} from "../domain/accounts-payable-visibility";
 
 interface Deps {
   accountsPayableRepository: AccountsPayableRepository;
@@ -26,10 +33,20 @@ export async function updateAccountsPayableUseCase(
   updatedByUserId: string,
   organizationId: string,
   deps: Deps,
+  visibility: AccountsPayableVisibility = FULL_ACCOUNTS_PAYABLE_VISIBILITY,
 ): Promise<AccountsPayable> {
   const payable = await deps.accountsPayableRepository.findById(id);
-  if (!payable || payable.organizationId !== organizationId) {
+  if (
+    !payable ||
+    payable.organizationId !== organizationId ||
+    !isAccountsPayableVisible(payable, visibility)
+  ) {
     throw new NotFoundError("Conta a pagar", id);
+  }
+
+  // Perfil Administrativo não move uma conta para Salários/Freelancer etc.
+  if (!isCategoryAllowed(input.categoryId, visibility)) {
+    throw new ForbiddenError("usar esta categoria em contas a pagar");
   }
 
   if (payable.status !== "PENDING") {

@@ -86,6 +86,7 @@ export function AccountsPayableDrawer({
   canPay = false,
   canEdit = false,
   canDelete = false,
+  canSeeAll = true,
   open,
   onOpenChange,
   onEdit,
@@ -98,6 +99,8 @@ export function AccountsPayableDrawer({
   canPay?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
+  /** `false` = perfil sem `payable:read-all` — não busca insights da recorrência (histórico de pagamentos). */
+  canSeeAll?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit?: (payable: AccountsPayableResponseDTO) => void;
@@ -123,8 +126,10 @@ export function AccountsPayableDrawer({
     payable && recurringBill
       ? getRecurrenceDisplay(recurringBill, payable.occurrenceNumber)
       : null;
+  // Insights resumem o histórico de pagamentos — a API exige
+  // payable:read-all (perfil Administrativo não vê contas pagas).
   const { data: insights } = useRecurringBillInsights(
-    payable?.recurringBillId ?? null,
+    canSeeAll ? (payable?.recurringBillId ?? null) : null,
   );
 
   const { data: auditLog } = useAccountsPayableAuditLog(payable?.id ?? null);

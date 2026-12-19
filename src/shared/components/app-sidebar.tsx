@@ -87,15 +87,21 @@ const CADASTROS: NavItem[] = [
     href: "/suppliers",
     label: "Beneficiários",
     icon: Building2,
-    isVisible: (p) => p.includes(PERMISSIONS.PAYABLE_READ),
+    // payable:read sozinho não basta — o perfil Administrativo lê
+    // Contas a Pagar mas só tem acesso a Caixa, Contas a Pagar e
+    // Tesouraria (cadastra beneficiário pelo atalho do formulário).
+    isVisible: (p) => p.includes(PERMISSIONS.PAYABLE_READ_ALL),
   },
   {
     href: "/categories",
     label: "Categorias",
     icon: Tags,
     // cashflow:read sozinho não basta — é a mesma permissão que a
-    // Secretária tem pro Caixa Recepção.
-    isVisible: hasBroaderThanCashRegisterAccess,
+    // Secretária tem pro Caixa Recepção. E payable:read também não: o
+    // perfil Administrativo não vê o cadastro de categorias (exporia as
+    // categorias restritas). Hoje todo perfil com leitura ampla tem
+    // payable:read-all, então ninguém além do Administrativo perde o link.
+    isVisible: (p) => p.includes(PERMISSIONS.PAYABLE_READ_ALL),
   },
 ];
 

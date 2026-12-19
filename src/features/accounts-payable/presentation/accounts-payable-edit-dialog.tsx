@@ -70,12 +70,20 @@ export function AccountsPayableEditDialog({
   payable,
   open,
   onOpenChange,
+  hiddenCategoryIds,
 }: {
   payable: AccountsPayableResponseDTO | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Categorias que o usuário não pode usar (perfil Administrativo) — o backend também recusa. */
+  hiddenCategoryIds?: readonly string[];
 }) {
-  const { data: categories } = useCategories("OUT");
+  const { data: allCategories } = useCategories("OUT");
+  const categories = hiddenCategoryIds
+    ? allCategories?.filter(
+        (category) => !hiddenCategoryIds.includes(category.id),
+      )
+    : allCategories;
   const updateAccountsPayable = useUpdateAccountsPayable();
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [pendingValues, setPendingValues] = useState<EditFormValues | null>(

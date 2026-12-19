@@ -23,9 +23,15 @@ export async function deactivateRecurringBillUseCase(
   organizationId: string,
   deactivatedByUserId: string,
   deps: Deps,
+  /** Categorias fora da visão do usuário (perfil Administrativo) — recorrência delas responde 404. */
+  excludedCategoryIds: readonly string[] = [],
 ): Promise<RecurringBill> {
   const bill = await deps.recurringBillRepository.findById(recurringBillId);
-  if (!bill || bill.organizationId !== organizationId) {
+  if (
+    !bill ||
+    bill.organizationId !== organizationId ||
+    excludedCategoryIds.includes(bill.categoryId)
+  ) {
     throw new NotFoundError("Recorrência", recurringBillId);
   }
   if (!bill.active) {
