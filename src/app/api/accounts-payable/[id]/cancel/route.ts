@@ -9,6 +9,8 @@ import { cancelAccountsPayableSchema } from "@/features/accounts-payable/applica
 import { cancelAccountsPayableUseCase } from "@/features/accounts-payable/application/cancel-accounts-payable.use-case";
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
 import { PrismaRecurringBillRepository } from "@/features/recurring-bills/infrastructure/prisma-recurring-bill.repository";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
+import { assertAccountsPayableVisibleUseCase } from "@/features/accounts-payable/application/assert-accounts-payable-visible.use-case";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 const recurringBillRepository = new PrismaRecurringBillRepository();
@@ -25,6 +27,15 @@ export async function POST(
       throw new ForbiddenError("cancelar conta sem organização vinculada");
     }
     const { id } = await params;
+
+    // Perfil Administrativo: conta de categoria restrita (ou já paga/
+    // cancelada) responde 404 — mesma barreira das demais rotas por id.
+    await assertAccountsPayableVisibleUseCase(
+      id,
+      user.organizationId,
+      resolveAccountsPayableVisibility(user.permissions),
+      { accountsPayableRepository },
+    );
 
     const body = await request.json().catch(() => ({}));
     const input = cancelAccountsPayableSchema.parse(body);
