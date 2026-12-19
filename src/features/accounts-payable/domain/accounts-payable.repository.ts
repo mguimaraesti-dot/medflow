@@ -27,10 +27,8 @@ export interface CreateAccountsPayableInput {
   recurringBillId?: string;
   occurrenceNumber?: number;
   createdByUserId: string;
-  /** Omitido = usa o default do banco (true). Interruptor por conta do lembrete de WhatsApp. */
-  reminderEnabled?: boolean;
-  /** Omitido = usa o default do banco (5). Dias antes do vencimento em que o lembrete de WhatsApp começa a ser enviado. */
-  reminderDaysBefore?: number;
+  /** Único dia de envio automático do lembrete de WhatsApp. Omitido/`null` = sem lembrete automático. */
+  reminderDate?: Date | null;
 }
 
 export interface ListAccountsPayableFilter {
@@ -100,8 +98,14 @@ export interface UpdateAccountsPayableInput {
   paymentOrigin: PaymentOrigin;
   barcode?: string;
   pixKey?: string;
-  reminderEnabled: boolean;
-  reminderDaysBefore: number;
+  /** `null` = sem lembrete automático. */
+  reminderDate: Date | null;
+  /**
+   * `true` quando a data mudou — libera nova tentativa automática numa
+   * conta cuja tentativa anterior falhou (nunca reenvia uma já enviada:
+   * o cron também exige `lastReminderSentAt` vazio).
+   */
+  resetReminderAttempt?: boolean;
 }
 
 export interface SoftDeleteAccountsPayableInput {
@@ -252,13 +256,29 @@ export interface AccountsPayableRepository {
   >;
 
   /**
-   * Candidatas ao lembrete de WhatsApp (cron diário) — só PENDENTES e
-   * não excluídas. O filtro de janela (`hoje >= dueDate -
-   * reminderDaysBefore`) e "já lembrado hoje" acontece em código no
-   * use case, não aqui (mesmo padrão de agregação em código já usado
-   * no projeto).
+   * Candidatas ao lembrete automático: PENDENTES, não excluídas, com
+   * data de envio até `today` (inclui dias em que o cron não rodou),
+   * nunca enviadas e nunca tentadas. O use case confere de novo
+   * (`isReminderDueForAutoSend`) e reserva cada uma antes de enviar.
    */
-  listPendingForReminders(organizationId: string): Promise<AccountsPayable[]>;
+  listPendingForReminders(
+    organizationId: string,
+    today: Date,
+  ): Promise<AccountsPayable[]>;
+
+  /**
+   * Reserva atômica da tentativa automática: marca
+   * `reminderAutoAttemptedAt` só se a conta continua PENDENTE, nunca
+   * enviada e nunca tentada. `true` = esta execução ganhou a reserva e
+   * pode enviar; `false` = outra execução (ou o botão manual) chegou
+   * antes — não envia.
+   */
+  claimReminderAutoSend(id: string, attemptedAt: Date): Promise<boolean>;
+
+  /** Grava a data de envio de várias ocorrências de uma vez (replicação numa recorrência). */
+  setReminderDates(
+    updates: { id: string; reminderDate: Date | null }[],
+  ): Promise<void>;
 
   /** Marca que o lembrete foi enviado agora (evita reenviar mais de uma vez no mesmo dia) e guarda o id da mensagem do cartão-resumo (`messageId` pode ser `null` se a Z-API não devolveu um) e os ids das mensagens extras de boleto/PIX REALMENTE enviadas (0-2 itens). */
   touchReminderSent(

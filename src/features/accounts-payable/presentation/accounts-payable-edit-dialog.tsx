@@ -31,6 +31,10 @@ import {
   type RecurrenceScope,
 } from "./accounts-payable-recurrence-scope-dialog";
 import type { AccountsPayableResponseDTO } from "../application/dtos/accounts-payable.response-dto";
+import {
+  ReminderDateField,
+  reminderDateFormRefinement,
+} from "./reminder-date-field";
 
 // <input type="date"> devolve string, não Date — mesmo tratamento já
 // usado no formulário de criação (accounts-payable-form.tsx). `scope`
@@ -39,7 +43,15 @@ import type { AccountsPayableResponseDTO } from "../application/dtos/accounts-pa
 // dialog de escopo), por isso omitido do schema de validação.
 const editAccountsPayableFormSchema = updateAccountsPayableSchema
   .omit({ scope: true })
-  .extend({ dueDate: z.string().min(1, "Informe o vencimento") });
+  .extend({
+    dueDate: z.string().min(1, "Informe o vencimento"),
+    // Só no formulário (ver accounts-payable-form.tsx): marcado exige data.
+    reminderEnabled: z.boolean(),
+    reminderDate: z.string(),
+    // Data que já estava salva — pode ser mantida mesmo se já passou.
+    originalReminderDate: z.string(),
+  })
+  .superRefine(reminderDateFormRefinement);
 
 type EditFormValues = z.infer<typeof editAccountsPayableFormSchema>;
 
@@ -53,8 +65,13 @@ function toFormValues(payable: AccountsPayableResponseDTO): EditFormValues {
     paymentOrigin: payable.paymentOrigin,
     barcode: payable.barcode ?? "",
     pixKey: payable.pixKey ?? "",
-    reminderEnabled: payable.reminderEnabled,
-    reminderDaysBefore: payable.reminderDaysBefore,
+    reminderEnabled: payable.reminderDate !== null,
+    reminderDate: payable.reminderDate
+      ? new Date(payable.reminderDate).toISOString().slice(0, 10)
+      : "",
+    originalReminderDate: payable.reminderDate
+      ? new Date(payable.reminderDate).toISOString().slice(0, 10)
+      : "",
   };
 }
 
@@ -108,11 +125,13 @@ export function AccountsPayableEditDialog({
       paymentOrigin: "BANCO",
       barcode: "",
       pixKey: "",
-      reminderEnabled: true,
-      reminderDaysBefore: 5,
+      reminderEnabled: false,
+      reminderDate: "",
+      originalReminderDate: "",
     },
   });
   const reminderEnabled = watch("reminderEnabled");
+  const dueDateValue = watch("dueDate");
 
   useEffect(() => {
     if (payable) reset(toFormValues(payable));
@@ -123,7 +142,21 @@ export function AccountsPayableEditDialog({
     try {
       await updateAccountsPayable.mutateAsync({
         accountsPayableId: payable.id,
-        input: { ...values, dueDate: new Date(values.dueDate), scope },
+        input: {
+          supplierId: values.supplierId,
+          categoryId: values.categoryId,
+          amount: values.amount,
+          description: values.description,
+          paymentOrigin: values.paymentOrigin,
+          barcode: values.barcode,
+          pixKey: values.pixKey,
+          dueDate: new Date(values.dueDate),
+          reminderDate:
+            values.reminderEnabled && values.reminderDate
+              ? new Date(values.reminderDate)
+              : null,
+          scope,
+        },
       });
       toast.success(
         scope === "SERIES"
@@ -293,25 +326,13 @@ export function AccountsPayableEditDialog({
                     Lembrete de WhatsApp
                   </label>
                   {reminderEnabled && (
-                    <>
-                      <Label htmlFor="edit-reminderDaysBefore">
-                        Dias antes
-                      </Label>
-                      <Input
-                        id="edit-reminderDaysBefore"
-                        type="number"
-                        min={0}
-                        max={60}
-                        {...register("reminderDaysBefore", {
-                          valueAsNumber: true,
-                        })}
-                      />
-                      {errors.reminderDaysBefore && (
-                        <p className="text-destructive text-sm">
-                          Informe um valor entre 0 e 60.
-                        </p>
-                      )}
-                    </>
+                    <ReminderDateField
+                      id="edit-reminderDate"
+                      dueDate={dueDateValue}
+                      isRecurring={Boolean(payable?.recurringBillId)}
+                      registration={register("reminderDate")}
+                      error={errors.reminderDate?.message}
+                    />
                   )}
                 </div>
               </div>

@@ -3,6 +3,7 @@ import {
   cuidSchema,
   moneyAmountSchema,
   dateOnlySchema,
+  optionalDateOnlySchema,
   shortTextSchema,
 } from "@/shared/lib/validators";
 
@@ -27,10 +28,12 @@ export const createAccountsPayableSchema = z.object({
   recurringBillId: cuidSchema.optional(),
   /** Presente só quando "Conta recorrente" está marcada no cadastro. */
   recurrence: recurrenceInputSchema.optional(),
-  /** Interruptor do lembrete de WhatsApp. Omitido = default true (comportamento atual). */
-  reminderEnabled: z.boolean().default(true),
-  /** Omitido = usa o default do banco (5). Dias antes do vencimento em que o lembrete de WhatsApp começa a ser enviado — ignorado quando `reminderEnabled` é `false`. */
-  reminderDaysBefore: z.number().int().min(0).max(60).optional(),
+  /**
+   * Único dia de envio automático do lembrete de WhatsApp (AAAA-MM-DD).
+   * Vazio/`null` = sem lembrete automático. Nunca depois do vencimento
+   * nem antes de hoje (validado no use case).
+   */
+  reminderDate: optionalDateOnlySchema,
 });
 
 export type CreateAccountsPayableInput = z.infer<

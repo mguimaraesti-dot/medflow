@@ -49,11 +49,13 @@ export interface AccountsPayable {
   /** Denormalizado só pra exibição (coluna "Documentos" da listagem) — via `_count` na infraestrutura. Não inclui o boleto legado (`boletoPdfUrl`), que não é um `AccountsPayableAttachment`. */
   attachmentsCount: number;
 
-  /** Interruptor por conta do lembrete de WhatsApp — `false` remove a conta do cron, independente de `reminderDaysBefore`. */
+  /** Espelha `reminderDate !== null` (mantido por compatibilidade) — quem decide o envio é `reminderDate`. */
   reminderEnabled: boolean;
-  /** Dias antes do vencimento em que o lembrete de WhatsApp começa a ser enviado (cron diário). */
-  reminderDaysBefore: number;
-  /** Evita reenviar o lembrete mais de uma vez no mesmo dia. `null` se nunca foi enviado. */
+  /** Único dia de envio automático do lembrete de WhatsApp. `null` = sem lembrete automático. */
+  reminderDate: Date | null;
+  /** Reserva do cron (marcada antes de enviar) — no máximo uma tentativa automática por conta. `null` = nunca tentado. */
+  reminderAutoAttemptedAt: Date | null;
+  /** Quando o lembrete foi enviado (cron ou botão manual). Preenchido = já enviado, o cron não envia de novo. */
   lastReminderSentAt: Date | null;
   /** Id da mensagem (Z-API) do cartão-resumo com o botão "Pago" do último lembrete — só auditoria/depuração, a confirmação de pagamento casa pelo id da conta embutido no próprio botão clicado (ver `handle-zapi-webhook.use-case.ts`), não por este campo. `null` se nunca foi enviado ou a Z-API não devolveu id. */
   lastReminderMessageId: string | null;

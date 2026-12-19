@@ -471,8 +471,22 @@ model AccountsPayable {
   // reminderDaysBefore "mágico" pra significar "nunca" (nenhum valor
   // numérico fecha isso, já que o cron usa `>=`, nunca `=`). Default
   // true preserva o comportamento atual de todas as contas existentes.
+  //
+  // Desde 2026-12 o lembrete automático é por DATA: `reminderDate` é o
+  // único dia em que o cron envia (uma vez só; se o cron não rodou nesse
+  // dia, envia na próxima execução, enquanto a conta estiver PENDENTE e
+  // nunca tiver sido enviada). `reminderEnabled` passa a espelhar
+  // `reminderDate != null` (mantido por compatibilidade);
+  // `reminderDaysBefore` não é mais lido pelo código — removido numa
+  // migration futura, depois deste código estar em produção.
+  // `reminderAutoAttemptedAt` é a "reserva" atômica do cron: marcada
+  // ANTES de enviar, garante no máximo UMA tentativa automática por
+  // conta (nem duas execuções simultâneas nem uma falha de gravação
+  // depois do envio geram mensagem duplicada).
   reminderEnabled       Boolean   @default(true)
   reminderDaysBefore    Int       @default(5)
+  reminderDate            DateTime? @db.Date
+  reminderAutoAttemptedAt DateTime?
   lastReminderSentAt    DateTime?
   lastReminderMessageId String?
   // Ids (Z-API) das mensagens EXTRAS do lembrete (boleto/PIX, 0-2 itens
@@ -511,6 +525,7 @@ model AccountsPayable {
   @@index([supplierId])
   @@index([categoryId])
   @@index([recurringBillId])
+  @@index([organizationId, reminderDate])
   @@map("accounts_payable")
 }
 

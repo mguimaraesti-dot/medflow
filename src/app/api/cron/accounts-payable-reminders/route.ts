@@ -26,16 +26,14 @@ export const maxDuration = 60;
 
 /**
  * Chamada por um serviço de cron EXTERNO (ex: cron-job.org), não pelo
- * `crons` nativo da Vercel — o plano Hobby só permite cron nativo 1x/dia,
- * com schedule fixo no `vercel.json` (sem configuração dinâmica, exige
- * redeploy pra mudar o horário). O serviço externo pode chamar essa rota
- * com qualquer frequência (ex: de hora em hora); é a checagem de hora
- * dentro de `runAccountsPayableRemindersUseCase` (comparando com
- * `OrganizationSettings.reminderSendHour`, configurável na tela de
- * Configurações) que garante que o envio de verdade só acontece uma vez
- * por dia, na hora escolhida pelo usuário. Configure o serviço externo
- * pra enviar o header `Authorization: Bearer $CRON_SECRET` manualmente —
- * sem sessão, não há usuário logado num cron job.
+ * `crons` nativo da Vercel (decisão explícita: o disparo continua
+ * externo). O serviço pode chamar com qualquer frequência (ex: de hora
+ * em hora): o use case só processa a partir de
+ * `OrganizationSettings.reminderSendHour` e reserva cada conta antes de
+ * enviar pela Z-API, então chamadas repetidas ou simultâneas nunca
+ * duplicam mensagem (lembrete por data, envio único). Configure o
+ * serviço externo pra enviar o header `Authorization: Bearer
+ * $CRON_SECRET` — sem sessão, não há usuário logado num cron job.
  */
 export async function GET(request: NextRequest) {
   const requestId = generateRequestId();

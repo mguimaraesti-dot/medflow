@@ -3,6 +3,7 @@ import {
   cuidSchema,
   moneyAmountSchema,
   dateOnlySchema,
+  optionalDateOnlySchema,
   shortTextSchema,
 } from "@/shared/lib/validators";
 
@@ -29,10 +30,12 @@ export const updateAccountsPayableSchema = z.object({
   barcode: shortTextSchema(100),
   pixKey: shortTextSchema(200),
   scope: z.enum(["SINGLE", "SERIES"]).default("SINGLE"),
-  /** Interruptor do lembrete de WhatsApp. */
-  reminderEnabled: z.boolean(),
-  /** Dias antes do vencimento em que o lembrete de WhatsApp começa a ser enviado — ignorado quando `reminderEnabled` é `false`. */
-  reminderDaysBefore: z.number().int().min(0).max(60),
+  /**
+   * Único dia de envio automático do lembrete de WhatsApp (AAAA-MM-DD).
+   * Vazio/`null` = sem lembrete automático. Nunca depois do vencimento
+   * nem antes de hoje (validado no use case).
+   */
+  reminderDate: optionalDateOnlySchema,
 });
 
 export type UpdateAccountsPayableInput = z.infer<

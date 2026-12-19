@@ -11,6 +11,13 @@ import {
   isCategoryAllowed,
   type AccountsPayableVisibility,
 } from "../domain/accounts-payable-visibility";
+import { InvalidReminderDateError } from "@/core/errors/domain-error";
+import { todayDateOnlyBR } from "@/shared/lib/format";
+import {
+  reminderDateForOccurrence,
+  reminderOffsetDays,
+  validateReminderDate,
+} from "../domain/reminder-schedule";
 
 interface Deps {
   accountsPayableRepository: AccountsPayableRepository;
@@ -32,10 +39,8 @@ export interface CreateRecurringAccountsPayableInput {
   periodicity: RecurrencePeriodicity;
   /** undefined = sem prazo — gera um lote fixo de próximas ocorrências (`UNLIMITED_BATCH_SIZE`). */
   maxOccurrences?: number;
-  /** Omitido = usa o default do banco (true). Aplicado igualmente a todas as ocorrências geradas. */
-  reminderEnabled?: boolean;
-  /** Omitido = usa o default do banco (5). Aplicado igualmente a todas as ocorrências geradas. */
-  reminderDaysBefore?: number;
+  /** Data de envio do lembrete da 1ª ocorrência; as demais mantêm a mesma distância do vencimento. `null`/omitido = sem lembrete. */
+  reminderDate?: Date | null;
 }
 
 export interface CreateRecurringAccountsPayableResult {
@@ -84,6 +89,21 @@ export async function createRecurringAccountsPayableUseCase(
   if (!isCategoryAllowed(input.categoryId, visibility)) {
     throw new ForbiddenError("usar esta categoria em contas a pagar");
   }
+  const reminderProblem = validateReminderDate(
+    input.reminderDate ?? null,
+    input.firstDueDate,
+    todayDateOnlyBR(),
+  );
+  if (reminderProblem) {
+    throw new InvalidReminderDateError(reminderProblem);
+  }
+
+  // Recorrência: a data de envio escolhida vale para a 1ª ocorrência; as
+  // próximas mantêm a mesma distância do vencimento de cada uma.
+  const reminderOffset =
+    input.reminderDate != null
+      ? reminderOffsetDays(input.reminderDate, input.firstDueDate)
+      : null;
 
   const occurrenceCount = input.maxOccurrences ?? UNLIMITED_BATCH_SIZE;
 
@@ -104,13 +124,14 @@ export async function createRecurringAccountsPayableUseCase(
   // banco numa recorrência longa (maxOccurrences alto).
   const occurrencesData = Array.from({ length: occurrenceCount }, (_, i) => {
     const isFirst = i === 0;
+    const dueDate = addPeriod(input.firstDueDate, input.periodicity, i);
     return {
       organizationId,
       supplierId: input.supplierId,
       categoryId: input.categoryId,
       description: input.description,
       amount: input.amount.toFixed(2),
-      dueDate: addPeriod(input.firstDueDate, input.periodicity, i),
+      dueDate,
       // Cada ocorrência tem boleto/PIX próprios (nota fiscal e comprovante
       // diferentes) — só a 1ª conta (a que o usuário está cadastrando
       // agora) recebe os dados digitados no formulário.
@@ -126,8 +147,10 @@ export async function createRecurringAccountsPayableUseCase(
       recurringBillId: recurringBill.id,
       occurrenceNumber: i + 1,
       createdByUserId,
-      reminderEnabled: input.reminderEnabled,
-      reminderDaysBefore: input.reminderDaysBefore,
+      reminderDate:
+        reminderOffset === null
+          ? null
+          : reminderDateForOccurrence(dueDate, reminderOffset),
     };
   });
 

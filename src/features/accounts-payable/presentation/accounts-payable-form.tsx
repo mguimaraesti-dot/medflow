@@ -30,6 +30,10 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 import type { RecurrenceInput } from "../application/dtos/create-accounts-payable.dto";
+import {
+  ReminderDateField,
+  reminderDateFormRefinement,
+} from "./reminder-date-field";
 
 // Formulário usa <input type="date"> (string) em vez de z.coerce.date()
 // direto — evita o mesmo problema de tipo `unknown` já resolvido no
@@ -37,11 +41,16 @@ import type { RecurrenceInput } from "../application/dtos/create-accounts-payabl
 // perde o `.default()` aqui (o `emptyFormValues`/RHF já cobre o valor
 // inicial) — combinar resolver do zod com campo `.default()` faz o tipo de
 // entrada do Resolver divergir do tipo de saída usado no `useForm`.
-const accountsPayableFormSchema = createAccountsPayableSchema.extend({
-  dueDate: z.string().min(1, "Informe o vencimento"),
-  paymentOrigin: z.enum(["BANCO", "COFRE"]),
-  reminderEnabled: z.boolean(),
-});
+const accountsPayableFormSchema = createAccountsPayableSchema
+  .extend({
+    dueDate: z.string().min(1, "Informe o vencimento"),
+    paymentOrigin: z.enum(["BANCO", "COFRE"]),
+    // Só no formulário: marca/desmarca o lembrete. Desmarcado = sem
+    // lembrete (a data é descartada). Marcado = data obrigatória.
+    reminderEnabled: z.boolean(),
+    reminderDate: z.string(),
+  })
+  .superRefine(reminderDateFormRefinement);
 export type AccountsPayableFormValues = z.infer<
   typeof accountsPayableFormSchema
 >;
@@ -58,8 +67,8 @@ const emptyFormValues: AccountsPayableFormValues = {
   qrCodeUrl: "",
   boletoPdfUrl: "",
   paymentOrigin: "BANCO",
-  reminderEnabled: true,
-  reminderDaysBefore: 5,
+  reminderEnabled: false,
+  reminderDate: "",
 };
 
 type Periodicity = RecurrenceInput["periodicity"];
@@ -119,6 +128,7 @@ export function AccountsPayableForm({
     defaultValues: { ...emptyFormValues, ...initialValues },
   });
   const reminderEnabled = watch("reminderEnabled");
+  const dueDateValue = watch("dueDate");
 
   async function onSubmit(values: AccountsPayableFormValues) {
     setServerError(null);
@@ -131,9 +141,14 @@ export function AccountsPayableForm({
       // Documentos só podem ser enviados depois da conta existir (o upload
       // precisa de um accountsPayableId válido pra vincular no Drive) — o
       // upload nunca entra no mesmo payload de criação.
+      const { reminderEnabled: withReminder, ...payload } = values;
       const created = await createAccountsPayable.mutateAsync({
-        ...values,
+        ...payload,
         dueDate: new Date(values.dueDate),
+        reminderDate:
+          withReminder && values.reminderDate
+            ? new Date(values.reminderDate)
+            : null,
         recurrence: isRecurring ? { periodicity, maxOccurrences } : undefined,
       });
 
@@ -408,23 +423,13 @@ export function AccountsPayableForm({
                 Lembrete de WhatsApp
               </label>
               {reminderEnabled && (
-                <>
-                  <Label htmlFor="reminderDaysBefore">Dias antes</Label>
-                  <Input
-                    id="reminderDaysBefore"
-                    type="number"
-                    min={0}
-                    max={60}
-                    {...register("reminderDaysBefore", {
-                      valueAsNumber: true,
-                    })}
-                  />
-                  {errors.reminderDaysBefore && (
-                    <p className="text-destructive text-sm">
-                      {errors.reminderDaysBefore.message}
-                    </p>
-                  )}
-                </>
+                <ReminderDateField
+                  id="reminderDate"
+                  dueDate={dueDateValue}
+                  isRecurring={isRecurring}
+                  registration={register("reminderDate")}
+                  error={errors.reminderDate?.message}
+                />
               )}
             </div>
           </div>
