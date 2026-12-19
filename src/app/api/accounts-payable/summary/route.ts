@@ -8,6 +8,7 @@ import { getAccountsPayableSummarySchema } from "@/features/accounts-payable/app
 import { toAccountsPayableSummaryResponseDTO } from "@/features/accounts-payable/application/dtos/accounts-payable-summary.response-dto";
 import { getAccountsPayableSummaryUseCase } from "@/features/accounts-payable/application/get-accounts-payable-summary.use-case";
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 
@@ -29,6 +30,7 @@ export async function GET(request: NextRequest) {
       input,
       user.organizationId,
       { accountsPayableRepository },
+      resolveAccountsPayableVisibility(user.permissions),
     );
 
     return NextResponse.json({

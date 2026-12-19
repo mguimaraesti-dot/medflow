@@ -3,6 +3,12 @@ import { logger } from "@/core/logger/logger";
 import type { AccountsPayableRepository } from "../domain/accounts-payable.repository";
 import type { AccountsPayable } from "../domain/accounts-payable.entity";
 import type { CreateAccountsPayableInput } from "./dtos/create-accounts-payable.dto";
+import { ForbiddenError } from "@/core/errors/domain-error";
+import {
+  FULL_ACCOUNTS_PAYABLE_VISIBILITY,
+  isCategoryAllowed,
+  type AccountsPayableVisibility,
+} from "../domain/accounts-payable-visibility";
 
 interface Deps {
   accountsPayableRepository: AccountsPayableRepository;
@@ -13,7 +19,12 @@ export async function createAccountsPayableUseCase(
   createdByUserId: string,
   organizationId: string,
   deps: Deps,
+  visibility: AccountsPayableVisibility = FULL_ACCOUNTS_PAYABLE_VISIBILITY,
 ): Promise<AccountsPayable> {
+  if (!isCategoryAllowed(input.categoryId, visibility)) {
+    throw new ForbiddenError("usar esta categoria em contas a pagar");
+  }
+
   const payable = await deps.accountsPayableRepository.create({
     organizationId,
     supplierId: input.supplierId,

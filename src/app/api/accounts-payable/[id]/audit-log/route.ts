@@ -6,6 +6,8 @@ import { ForbiddenError, NotFoundError } from "@/core/errors/domain-error";
 import { generateRequestId } from "@/core/utils/request-id";
 import { AuditLogRepository } from "@/core/audit/audit-log.repository";
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
+import { isAccountsPayableVisible } from "@/features/accounts-payable/domain/accounts-payable-visibility";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 const auditLogRepository = new AuditLogRepository();
@@ -25,7 +27,14 @@ export async function GET(
     const { id } = await params;
 
     const payable = await accountsPayableRepository.findById(id);
-    if (!payable || payable.organizationId !== user.organizationId) {
+    if (
+      !payable ||
+      payable.organizationId !== user.organizationId ||
+      !isAccountsPayableVisible(
+        payable,
+        resolveAccountsPayableVisibility(user.permissions),
+      )
+    ) {
       throw new NotFoundError("Conta a pagar", id);
     }
 

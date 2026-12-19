@@ -19,6 +19,7 @@ import type {
   PaymentOrigin,
 } from "../domain/accounts-payable.entity";
 import type { AccountsPayableSummary } from "../domain/accounts-payable-summary.entity";
+import type { AccountsPayableVisibility } from "../domain/accounts-payable-visibility";
 
 // Mesmo padrão de join usado em PrismaCashFlowEntryRepository — duplicado
 // aqui de propósito (não importamos infraestrutura de outra feature).
@@ -117,6 +118,10 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
     const where: Prisma.AccountsPayableWhereInput = {
       organizationId: filter.organizationId,
       deletedAt: filter.deletedOnly ? { not: null } : null,
+      // Em `AND` (nunca espalhado no topo) pra não ser sobrescrito pelo
+      // `status`/`categoryId` escolhidos no filtro da tela — pedir
+      // status=PAID com visão OPEN_ONLY resulta em lista vazia.
+      AND: visibilityWhere(filter.visibility),
       ...statusFilter,
       ...(Object.keys(dueDateFilter).length > 0 && {
         dueDate: dueDateFilter,
@@ -507,6 +512,7 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
   async getSummary(
     organizationId: string,
     period: { dueDateFrom?: Date; dueDateTo?: Date },
+    visibility?: AccountsPayableVisibility,
   ): Promise<AccountsPayableSummary> {
     const today = todayDateOnlyBR();
     const endOfToday = new Date(today);
@@ -528,6 +534,7 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
     const baseWhere: Prisma.AccountsPayableWhereInput = {
       organizationId,
       deletedAt: null,
+      AND: visibilityWhere(visibility),
     };
 
     const [dueToday, dueYesterday, upcoming, overdue, paid] = await Promise.all(
@@ -731,4 +738,19 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
       },
     });
   }
+}
+
+/**
+ * Tradução de `AccountsPayableVisibility` para o `where` do Prisma.
+ * `OPEN_ONLY` = só PENDING (pendentes + vencidas) e fora das categorias
+ * restritas. Retorna lista vazia na visão completa (no-op no `AND`).
+ */
+function visibilityWhere(
+  visibility: AccountsPayableVisibility | undefined,
+): Prisma.AccountsPayableWhereInput[] {
+  if (!visibility || visibility.kind === "ALL") return [];
+  return [
+    { status: "PENDING" },
+    { categoryId: { notIn: [...visibility.excludedCategoryIds] } },
+  ];
 }

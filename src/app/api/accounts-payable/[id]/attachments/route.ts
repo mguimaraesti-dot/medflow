@@ -13,6 +13,8 @@ import { listAccountsPayableAttachmentsUseCase } from "@/features/accounts-payab
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
 import { PrismaAccountsPayableAttachmentRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable-attachment.repository";
 import { GoogleDriveAttachmentStorage } from "@/features/accounts-payable/infrastructure/google-drive-attachment-storage";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
+import { assertAccountsPayableVisibleUseCase } from "@/features/accounts-payable/application/assert-accounts-payable-visible.use-case";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 const attachmentRepository = new PrismaAccountsPayableAttachmentRepository();
@@ -37,6 +39,13 @@ export async function POST(
       throw new ForbiddenError("enviar anexo sem organização vinculada");
     }
     const { id } = await params;
+
+    await assertAccountsPayableVisibleUseCase(
+      id,
+      user.organizationId,
+      resolveAccountsPayableVisibility(user.permissions),
+      { accountsPayableRepository },
+    );
 
     const formData = await request.formData();
     const files = formData
@@ -85,6 +94,13 @@ export async function GET(
       throw new ForbiddenError("listar anexos sem organização vinculada");
     }
     const { id } = await params;
+
+    await assertAccountsPayableVisibleUseCase(
+      id,
+      user.organizationId,
+      resolveAccountsPayableVisibility(user.permissions),
+      { accountsPayableRepository },
+    );
 
     const attachments = await listAccountsPayableAttachmentsUseCase(
       id,

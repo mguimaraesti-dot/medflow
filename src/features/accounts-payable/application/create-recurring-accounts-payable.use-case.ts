@@ -5,6 +5,12 @@ import type { AccountsPayable } from "../domain/accounts-payable.entity";
 import type { RecurringBillRepository } from "@/features/recurring-bills/domain/recurring-bill.repository";
 import type { RecurrencePeriodicity } from "@/features/recurring-bills/domain/recurring-bill.entity";
 import type { PaymentOrigin } from "../domain/accounts-payable.entity";
+import { ForbiddenError } from "@/core/errors/domain-error";
+import {
+  FULL_ACCOUNTS_PAYABLE_VISIBILITY,
+  isCategoryAllowed,
+  type AccountsPayableVisibility,
+} from "../domain/accounts-payable-visibility";
 
 interface Deps {
   accountsPayableRepository: AccountsPayableRepository;
@@ -73,7 +79,12 @@ export async function createRecurringAccountsPayableUseCase(
   createdByUserId: string,
   organizationId: string,
   deps: Deps,
+  visibility: AccountsPayableVisibility = FULL_ACCOUNTS_PAYABLE_VISIBILITY,
 ): Promise<CreateRecurringAccountsPayableResult> {
+  if (!isCategoryAllowed(input.categoryId, visibility)) {
+    throw new ForbiddenError("usar esta categoria em contas a pagar");
+  }
+
   const occurrenceCount = input.maxOccurrences ?? UNLIMITED_BATCH_SIZE;
 
   const recurringBill = await deps.recurringBillRepository.create({

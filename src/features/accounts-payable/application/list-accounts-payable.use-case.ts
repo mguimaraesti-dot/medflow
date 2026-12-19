@@ -1,3 +1,7 @@
+import {
+  FULL_ACCOUNTS_PAYABLE_VISIBILITY,
+  type AccountsPayableVisibility,
+} from "../domain/accounts-payable-visibility";
 import type { PaginatedResult } from "@/shared/lib/pagination";
 import type { AccountsPayableRepository } from "../domain/accounts-payable.repository";
 import type { AccountsPayable } from "../domain/accounts-payable.entity";
@@ -11,6 +15,7 @@ export async function listAccountsPayableUseCase(
   input: ListAccountsPayableInput,
   organizationId: string,
   deps: Deps,
+  visibility: AccountsPayableVisibility = FULL_ACCOUNTS_PAYABLE_VISIBILITY,
 ): Promise<PaginatedResult<AccountsPayable>> {
   return deps.accountsPayableRepository.list(
     {
@@ -25,6 +30,7 @@ export async function listAccountsPayableUseCase(
       search: input.search,
       deletedOnly: input.deletedOnly,
       pendingReminderOnly: input.pendingReminderOnly,
+      visibility,
     },
     { page: input.page, pageSize: input.pageSize },
   );

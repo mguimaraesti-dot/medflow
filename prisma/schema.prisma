@@ -92,6 +92,7 @@ enum RoleName {
   FINANCE
   ACCOUNTANT
   DIRECTOR
+  ADMINISTRATIVE
 }
 
 model Role {

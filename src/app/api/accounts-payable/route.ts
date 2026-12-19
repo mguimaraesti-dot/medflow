@@ -12,6 +12,7 @@ import { createRecurringAccountsPayableUseCase } from "@/features/accounts-payab
 import { listAccountsPayableUseCase } from "@/features/accounts-payable/application/list-accounts-payable.use-case";
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
 import { PrismaRecurringBillRepository } from "@/features/recurring-bills/infrastructure/prisma-recurring-bill.repository";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 const recurringBillRepository = new PrismaRecurringBillRepository();
@@ -41,6 +42,7 @@ export async function GET(request: NextRequest) {
       {
         accountsPayableRepository,
       },
+      resolveAccountsPayableVisibility(user.permissions),
     );
 
     return NextResponse.json({
@@ -75,6 +77,7 @@ export async function POST(request: NextRequest) {
         user.id,
         user.organizationId,
         { accountsPayableRepository, recurringBillRepository },
+        resolveAccountsPayableVisibility(user.permissions),
       );
 
       return NextResponse.json(
@@ -88,6 +91,7 @@ export async function POST(request: NextRequest) {
       user.id,
       user.organizationId,
       { accountsPayableRepository },
+      resolveAccountsPayableVisibility(user.permissions),
     );
 
     return NextResponse.json(

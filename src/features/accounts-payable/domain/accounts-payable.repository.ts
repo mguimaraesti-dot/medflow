@@ -9,6 +9,7 @@ import type {
   AccountsPayableSummary,
   AccountsPayableSummaryBucket,
 } from "./accounts-payable-summary.entity";
+import type { AccountsPayableVisibility } from "./accounts-payable-visibility";
 
 export interface CreateAccountsPayableInput {
   organizationId: string;
@@ -57,6 +58,8 @@ export interface ListAccountsPayableFilter {
    * antecedência (essas são normais, não pendências).
    */
   pendingReminderOnly?: boolean;
+  /** Omitido = visão completa. `OPEN_ONLY` restringe no `where` (perfil Administrativo). */
+  visibility?: AccountsPayableVisibility;
 }
 
 /**
@@ -208,6 +211,7 @@ export interface AccountsPayableRepository {
   getSummary(
     organizationId: string,
     period: { dueDateFrom?: Date; dueDateTo?: Date },
+    visibility?: AccountsPayableVisibility,
   ): Promise<AccountsPayableSummary>;
 
   /** Soma agregada de contas pagas dentro de um intervalo de `paidAt` — usado pelo card "Pagamentos" do Fluxo Financeiro do Dashboard. */

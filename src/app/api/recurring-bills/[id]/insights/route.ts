@@ -20,7 +20,10 @@ export async function GET(
   const requestId = generateRequestId();
 
   try {
-    const user = await requirePermission(PERMISSIONS.PAYABLE_READ);
+    // Insights resumem o histórico de pagamentos da série (quantas
+    // pagas, pontualidade, atraso médio) — quem não vê contas pagas
+    // (perfil Administrativo) não recebe esse resumo.
+    const user = await requirePermission(PERMISSIONS.PAYABLE_READ_ALL);
     if (!user.organizationId) {
       throw new ForbiddenError(
         "consultar insights de recorrência sem organização vinculada",

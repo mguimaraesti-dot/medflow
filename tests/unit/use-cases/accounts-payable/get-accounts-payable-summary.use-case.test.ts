@@ -25,10 +25,11 @@ describe("getAccountsPayableSummaryUseCase", () => {
       { accountsPayableRepository },
     );
 
-    expect(getSummary).toHaveBeenCalledWith("org-1", {
-      dueDateFrom,
-      dueDateTo,
-    });
+    expect(getSummary).toHaveBeenCalledWith(
+      "org-1",
+      { dueDateFrom, dueDateTo },
+      { kind: "ALL" },
+    );
     expect(result).toBe(summary);
   });
 });

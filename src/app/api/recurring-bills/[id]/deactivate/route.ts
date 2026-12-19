@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/core/permissions/rbac.middleware";
 import { PERMISSIONS } from "@/core/permissions/roles-permissions";
+import { RESTRICTED_PAYABLE_CATEGORY_IDS } from "@/core/permissions/restricted-payable-categories";
 import { handleApiError } from "@/core/errors/error-handler";
 import { ForbiddenError } from "@/core/errors/domain-error";
 import { generateRequestId } from "@/core/utils/request-id";
@@ -30,6 +31,9 @@ export async function POST(
       user.organizationId,
       user.id,
       { recurringBillRepository },
+      user.permissions.includes(PERMISSIONS.PAYABLE_READ_ALL)
+        ? []
+        : RESTRICTED_PAYABLE_CATEGORY_IDS,
     );
 
     return NextResponse.json({ data: toRecurringBillResponseDTO(result) });

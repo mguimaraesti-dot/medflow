@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { PERMISSIONS } from "@/core/permissions/roles-permissions";
+import { RESTRICTED_PAYABLE_CATEGORY_IDS } from "@/core/permissions/restricted-payable-categories";
 import {
   AccountsPayableTable,
   type StatusFilter,
@@ -106,6 +107,10 @@ export function AccountsPayableScreen({
   const can = (permission: string) => permissions.includes(permission);
   const canCreate = can(PERMISSIONS.PAYABLE_CREATE);
   const canPay = can(PERMISSIONS.PAYABLE_PAY);
+  // Sem visão completa (perfil Administrativo): sem contas pagas/
+  // canceladas e sem as categorias restritas. O backend já filtra — aqui
+  // só some o que levaria a uma lista sempre vazia.
+  const canSeeAll = can(PERMISSIONS.PAYABLE_READ_ALL);
   const canDelete = can(PERMISSIONS.PAYABLE_DELETE);
   // Mesmo corte que a tela já usa pra empilhar os filtros (`lg:flex-row`)
   // e esconder colunas da tabela (`hidden lg:table-cell`) — um só valor
@@ -160,7 +165,12 @@ export function AccountsPayableScreen({
 
   const debouncedSearch = useDebouncedValue(search, 300);
 
-  const { data: categories } = useCategories("OUT");
+  const { data: allCategories } = useCategories("OUT");
+  const categories = canSeeAll
+    ? allCategories
+    : allCategories?.filter(
+        (category) => !RESTRICTED_PAYABLE_CATEGORY_IDS.includes(category.id),
+      );
   const { data: suppliers } = useSuppliers();
   const range = computePeriodRange(periodPreset, periodCustom);
   const { summary, trend } = useAccountsPayableSummaryTrend(range);
@@ -295,7 +305,13 @@ export function AccountsPayableScreen({
   return (
     <div className="space-y-5">
       {summary && (
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+        <div
+          className={
+            canSeeAll
+              ? "grid grid-cols-2 gap-2 lg:grid-cols-5"
+              : "grid grid-cols-2 gap-2 lg:grid-cols-4"
+          }
+        >
           <KpiCard
             label="Total do período"
             value={formatCurrencyBRL(summary.total.amount)}
@@ -367,29 +383,31 @@ export function AccountsPayableScreen({
             active={isOverdueActive}
             emphasized={summary.overdue.count > 0}
           />
-          <KpiCard
-            label="Pagas"
-            value={formatCurrencyBRL(summary.paid.amount)}
-            comparison={
-              <div className="space-y-0.5">
-                <TrendComparison
-                  count={summary.paid.count}
-                  countLabel={formatCardSubtitle(summary.paid.count, "pagas")}
-                  changePercent={trend?.paid ?? null}
-                />
-                {paidPercentOfPeriod !== null && (
-                  <p>{paidPercentOfPeriod.toFixed(0)}% do período</p>
-                )}
-              </div>
-            }
-            icon={CheckCircle2}
-            iconTone="green"
-            compact
-            onClick={filterByPaid}
-            active={isPaidActive}
-            emphasized={summary.paid.count > 0}
-            emphasizeIconOnly
-          />
+          {canSeeAll && (
+            <KpiCard
+              label="Pagas"
+              value={formatCurrencyBRL(summary.paid.amount)}
+              comparison={
+                <div className="space-y-0.5">
+                  <TrendComparison
+                    count={summary.paid.count}
+                    countLabel={formatCardSubtitle(summary.paid.count, "pagas")}
+                    changePercent={trend?.paid ?? null}
+                  />
+                  {paidPercentOfPeriod !== null && (
+                    <p>{paidPercentOfPeriod.toFixed(0)}% do período</p>
+                  )}
+                </div>
+              }
+              icon={CheckCircle2}
+              iconTone="green"
+              compact
+              onClick={filterByPaid}
+              active={isPaidActive}
+              emphasized={summary.paid.count > 0}
+              emphasizeIconOnly
+            />
+          )}
         </div>
       )}
 
@@ -437,8 +455,12 @@ export function AccountsPayableScreen({
                 options={[
                   { value: "PENDING", label: "Pendentes" },
                   { value: "OVERDUE", label: "Vencidas" },
-                  { value: "PAID", label: "Pagas" },
-                  { value: "CANCELLED", label: "Canceladas" },
+                  ...(canSeeAll
+                    ? [
+                        { value: "PAID" as const, label: "Pagas" },
+                        { value: "CANCELLED" as const, label: "Canceladas" },
+                      ]
+                    : []),
                 ]}
               />
             </FilterAccordionGroup>
@@ -553,8 +575,12 @@ export function AccountsPayableScreen({
               <SelectItem value="ALL">Todos os status</SelectItem>
               <SelectItem value="PENDING">Pendentes</SelectItem>
               <SelectItem value="OVERDUE">Vencidas</SelectItem>
-              <SelectItem value="PAID">Pagas</SelectItem>
-              <SelectItem value="CANCELLED">Canceladas</SelectItem>
+              {canSeeAll && (
+                <>
+                  <SelectItem value="PAID">Pagas</SelectItem>
+                  <SelectItem value="CANCELLED">Canceladas</SelectItem>
+                </>
+              )}
             </SelectContent>
           </Select>
 
@@ -880,6 +906,9 @@ export function AccountsPayableScreen({
         open={createOpen}
         onOpenChange={setCreateOpen}
         initialValues={duplicateValues}
+        hiddenCategoryIds={
+          canSeeAll ? undefined : RESTRICTED_PAYABLE_CATEGORY_IDS
+        }
       />
       <AccountsPayableDrawer
         payable={viewing}
@@ -888,6 +917,7 @@ export function AccountsPayableScreen({
         canPay={canPay}
         canEdit={canCreate}
         canDelete={canDelete}
+        canSeeAll={canSeeAll}
         open={viewing !== null}
         onOpenChange={(open) => !open && setViewing(null)}
         onEdit={(payable) => {
@@ -901,6 +931,9 @@ export function AccountsPayableScreen({
         payable={editing}
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
+        hiddenCategoryIds={
+          canSeeAll ? undefined : RESTRICTED_PAYABLE_CATEGORY_IDS
+        }
       />
     </div>
   );

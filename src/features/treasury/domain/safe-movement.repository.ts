@@ -26,6 +26,12 @@ export interface ListSafeMovementsFilter {
   relatedCashRegisterDayId?: string;
   /** Busca por descrição (reason) ou nome do responsável. */
   search?: string;
+  /**
+   * Esconde pagamentos de Contas a Pagar dessas categorias (perfil
+   * Administrativo não vê Salários/Salário + beneficio/Freelancer).
+   * Só afeta a listagem — saldo e totais do Cofre continuam completos.
+   */
+  excludedAccountsPayableCategoryIds?: readonly string[];
 }
 
 export interface DateRangeSignedSum {
