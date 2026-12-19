@@ -137,6 +137,21 @@ export class PayableAlreadyProcessedError extends DomainError {
   }
 }
 
+/** Data de envio do lembrete de WhatsApp inválida (depois do vencimento ou antes de hoje). */
+export class InvalidReminderDateError extends DomainError {
+  readonly code = "INVALID_REMINDER_DATE";
+  readonly httpStatus = 422;
+
+  constructor(problem: "AFTER_DUE_DATE" | "IN_THE_PAST") {
+    super(
+      problem === "AFTER_DUE_DATE"
+        ? "A data de envio do lembrete não pode ser depois do vencimento."
+        : "A data de envio do lembrete não pode ser antes de hoje.",
+      { problem },
+    );
+  }
+}
+
 export class PayableCannotBeDeletedError extends DomainError {
   readonly code = "PAYABLE_CANNOT_BE_DELETED";
   readonly httpStatus = 409;

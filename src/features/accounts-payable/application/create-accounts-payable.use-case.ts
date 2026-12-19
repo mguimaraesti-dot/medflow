@@ -9,6 +9,9 @@ import {
   isCategoryAllowed,
   type AccountsPayableVisibility,
 } from "../domain/accounts-payable-visibility";
+import { InvalidReminderDateError } from "@/core/errors/domain-error";
+import { todayDateOnlyBR } from "@/shared/lib/format";
+import { validateReminderDate } from "../domain/reminder-schedule";
 
 interface Deps {
   accountsPayableRepository: AccountsPayableRepository;
@@ -23,6 +26,14 @@ export async function createAccountsPayableUseCase(
 ): Promise<AccountsPayable> {
   if (!isCategoryAllowed(input.categoryId, visibility)) {
     throw new ForbiddenError("usar esta categoria em contas a pagar");
+  }
+  const reminderProblem = validateReminderDate(
+    input.reminderDate ?? null,
+    input.dueDate,
+    todayDateOnlyBR(),
+  );
+  if (reminderProblem) {
+    throw new InvalidReminderDateError(reminderProblem);
   }
 
   const payable = await deps.accountsPayableRepository.create({
@@ -40,8 +51,7 @@ export async function createAccountsPayableUseCase(
     paymentOrigin: input.paymentOrigin,
     recurringBillId: input.recurringBillId,
     createdByUserId,
-    reminderEnabled: input.reminderEnabled,
-    reminderDaysBefore: input.reminderDaysBefore,
+    reminderDate: input.reminderDate ?? null,
   });
 
   await prisma.auditLog.create({

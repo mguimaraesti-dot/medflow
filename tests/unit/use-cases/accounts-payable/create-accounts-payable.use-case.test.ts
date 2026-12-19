@@ -23,7 +23,7 @@ describe("createAccountsPayableUseCase", () => {
         amount: 2000,
         dueDate,
         paymentOrigin: "BANCO",
-        reminderEnabled: true,
+        reminderDate: null,
       },
       "user-1",
       "org-1",

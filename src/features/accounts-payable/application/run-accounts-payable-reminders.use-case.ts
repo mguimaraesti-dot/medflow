@@ -1,6 +1,6 @@
 import { logger } from "@/core/logger/logger";
 import { getBusinessDay } from "@/shared/lib/business-day";
-import { reminderWindowStart } from "../domain/reminder-window";
+import { isReminderDueForAutoSend } from "../domain/reminder-schedule";
 import type { AccountsPayableRepository } from "../domain/accounts-payable.repository";
 import type { OrganizationSettingsRepository } from "@/features/organization-settings/domain/organization-settings.repository";
 import type { SupplierRepository } from "@/features/suppliers/domain/supplier.repository";
@@ -17,14 +17,6 @@ interface Deps {
 export interface RunAccountsPayableRemindersResult {
   sentCount: number;
   failedCount: number;
-}
-
-function isSameUTCDate(a: Date, b: Date): boolean {
-  return (
-    a.getUTCFullYear() === b.getUTCFullYear() &&
-    a.getUTCMonth() === b.getUTCMonth() &&
-    a.getUTCDate() === b.getUTCDate()
-  );
 }
 
 /**
@@ -45,22 +37,25 @@ function currentHourInTimezone(timezone: string): number {
 }
 
 /**
- * Núcleo do cron de lembretes (`app/api/cron/accounts-payable-reminders/route.ts`):
- * só processa quando a hora atual (no timezone da organização) bate com
- * `OrganizationSettings.reminderSendHour` — a rota pode ser chamada com
- * qualquer frequência (ex: de hora em hora, por um serviço de cron
- * externo), essa checagem que garante que o disparo real só acontece
- * uma vez por dia, na hora configurada. Depois disso, busca as contas
- * pendentes da organização, filtra em código (mesmo padrão de agregação
- * já usado no projeto) quem já entrou na janela de antecedência (`hoje
- * >= dueDate - reminderDaysBefore`) e ainda não recebeu lembrete hoje —
- * essa segunda checagem é o que torna seguro chamar a rota várias vezes
- * dentro da mesma hora sem duplicar o envio. Uma conta com falha no
- * envio não interrompe as demais (log do erro, segue o lote).
+ * Núcleo do cron de lembretes (`app/api/cron/accounts-payable-reminders/route.ts`).
  *
- * O telefone é único por organização (`OrganizationSettings.whatsapp`),
- * então quando o lote tem mais de 1 conta due, todas caem no mesmo
- * número, em sequência — sem mensagem separadora entre elas.
+ * Lembrete por DATA, envio único: a conta só é enviada no dia de
+ * `reminderDate` — ou, se o cron não rodou nesse dia, na próxima
+ * execução, enquanto continuar PENDENTE. Nunca duplica:
+ * - conta já enviada (cron ou botão manual) não é enviada de novo;
+ * - antes de enviar, cada conta é RESERVADA com um UPDATE condicional
+ *   (`claimReminderAutoSend`) — duas execuções simultâneas (cron da
+ *   Vercel + serviço externo, ou duas chamadas na mesma hora) nunca
+ *   enviam a mesma conta;
+ * - a reserva fica gravada mesmo se o envio falhar: no máximo UMA
+ *   tentativa automática por conta. Falhou → aparece como "falhou" na
+ *   tela e o reenvio é manual (botão), nunca automático — uma falha
+ *   ambígua (ex.: timeout depois da mensagem sair) não vira duplicata.
+ *
+ * Só roda a partir de `OrganizationSettings.reminderSendHour` (`>=`, não
+ * `===`): a rota pode ser chamada com qualquer frequência (cron diário
+ * da Vercel ou serviço externo de hora em hora) e a reserva garante que
+ * cada conta sai uma vez só.
  */
 export async function runAccountsPayableRemindersUseCase(
   organizationId: string,
@@ -79,7 +74,7 @@ export async function runAccountsPayableRemindersUseCase(
   }
 
   const currentHour = currentHourInTimezone(settings.timezone);
-  if (currentHour !== settings.reminderSendHour) {
+  if (currentHour < settings.reminderSendHour) {
     return { sentCount: 0, failedCount: 0 };
   }
 
@@ -94,27 +89,14 @@ export async function runAccountsPayableRemindersUseCase(
   const candidates =
     await deps.accountsPayableRepository.listPendingForReminders(
       organizationId,
+      today,
     );
 
-  const due = candidates.filter((payable) => {
-    // reminderEnabled === false é checado ANTES de qualquer cálculo de
-    // janela/data — a conta é ignorada silenciosamente (não conta como
-    // falha, não gera log de erro). listPendingForReminders já filtra
-    // isso na própria query (mais eficiente, evita trazer do banco
-    // linhas que seriam descartadas); esta checagem é redundante de
-    // propósito (defesa em profundidade) e é o que torna o
-    // comportamento testável aqui sem depender da query do repositório.
-    if (!payable.reminderEnabled) return false;
-    const inWindow =
-      today >= reminderWindowStart(payable.dueDate, payable.reminderDaysBefore);
-    const alreadySentToday = payable.lastReminderSentAt
-      ? isSameUTCDate(
-          getBusinessDay(settings.timezone, payable.lastReminderSentAt),
-          today,
-        )
-      : false;
-    return inWindow && !alreadySentToday;
-  });
+  // A query já filtra; conferir de novo aqui é defesa em profundidade (e
+  // deixa a regra testável sem depender do repositório).
+  const due = candidates.filter((payable) =>
+    isReminderDueForAutoSend(payable, today),
+  );
 
   if (due.length === 0) {
     logger.info("Cron de lembretes de WhatsApp concluído", {
@@ -158,6 +140,14 @@ export async function runAccountsPayableRemindersUseCase(
   };
 
   for (const payable of due) {
+    const claimed = await deps.accountsPayableRepository.claimReminderAutoSend(
+      payable.id,
+      new Date(),
+    );
+    if (!claimed) {
+      // Outra execução (ou o botão manual) chegou antes — não envia.
+      continue;
+    }
     try {
       await sendAccountsPayableWhatsAppReminderUseCase(
         payable.id,

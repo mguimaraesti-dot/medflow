@@ -14,6 +14,13 @@ import {
   isCategoryAllowed,
   type AccountsPayableVisibility,
 } from "../domain/accounts-payable-visibility";
+import { InvalidReminderDateError } from "@/core/errors/domain-error";
+import { todayDateOnlyBR } from "@/shared/lib/format";
+import {
+  reminderDateForOccurrence,
+  reminderOffsetDays,
+  validateReminderDate,
+} from "../domain/reminder-schedule";
 
 interface Deps {
   accountsPayableRepository: AccountsPayableRepository;
@@ -49,6 +56,26 @@ export async function updateAccountsPayableUseCase(
     throw new ForbiddenError("usar esta categoria em contas a pagar");
   }
 
+  // Data de envio do lembrete: só valida (nunca depois do vencimento,
+  // nunca antes de hoje) quando muda — salvar uma conta cuja data já
+  // passou sem mexer nela continua permitido.
+  const newReminderDate = input.reminderDate ?? null;
+  const reminderChanged = !sameDay(
+    newReminderDate,
+    payable.reminderDate ?? null,
+  );
+  const reminderProblem = validateReminderDate(
+    newReminderDate,
+    input.dueDate,
+    todayDateOnlyBR(),
+  );
+  if (
+    reminderProblem === "AFTER_DUE_DATE" ||
+    (reminderProblem === "IN_THE_PAST" && reminderChanged)
+  ) {
+    throw new InvalidReminderDateError(reminderProblem);
+  }
+
   if (payable.status !== "PENDING") {
     throw new PayableAlreadyProcessedError(id);
   }
@@ -62,8 +89,10 @@ export async function updateAccountsPayableUseCase(
     paymentOrigin: input.paymentOrigin,
     barcode: input.barcode,
     pixKey: input.pixKey,
-    reminderEnabled: input.reminderEnabled,
-    reminderDaysBefore: input.reminderDaysBefore,
+    reminderDate: newReminderDate,
+    // Data nova numa conta ainda não enviada libera uma nova tentativa
+    // automática (ex.: a anterior falhou). Já enviada continua enviada.
+    resetReminderAttempt: reminderChanged,
   };
 
   const applyToSeries = input.scope === "SERIES" && payable.recurringBillId;
@@ -89,10 +118,12 @@ export async function updateAccountsPayableUseCase(
         paymentOrigin: payable.paymentOrigin,
         barcode: payable.barcode,
         pixKey: payable.pixKey,
-        reminderEnabled: payable.reminderEnabled,
-        reminderDaysBefore: payable.reminderDaysBefore,
+        reminderDate: payable.reminderDate,
       },
-      after: changes,
+      after: {
+        ...changes,
+        resetReminderAttempt: undefined,
+      },
     },
   });
 
@@ -128,6 +159,28 @@ export async function updateAccountsPayableUseCase(
         siblingIds,
         siblingChanges,
       );
+
+      // Lembrete replicado para as próximas pendentes, mantendo a mesma
+      // distância do vencimento de cada uma (ou removido de todas, se a
+      // data foi apagada). Ocorrência já enviada não muda (a data nova
+      // não faria nada: o cron nunca reenvia).
+      if (reminderChanged) {
+        const offset =
+          newReminderDate === null
+            ? null
+            : reminderOffsetDays(newReminderDate, input.dueDate);
+        await deps.accountsPayableRepository.setReminderDates(
+          futurePending
+            .filter((sibling) => sibling.lastReminderSentAt === null)
+            .map((sibling) => ({
+              id: sibling.id,
+              reminderDate:
+                offset === null
+                  ? null
+                  : reminderDateForOccurrence(sibling.dueDate, offset),
+            })),
+        );
+      }
       await prisma.auditLog.createMany({
         data: siblingIds.map((siblingId) => ({
           userId: updatedByUserId,
@@ -135,7 +188,9 @@ export async function updateAccountsPayableUseCase(
           entityId: siblingId,
           action: "UPDATE" as const,
           reason: "Alteração aplicada para recorrência.",
-          after: siblingChanges,
+          after: reminderChanged
+            ? { ...siblingChanges, reminderDateReplicated: true }
+            : siblingChanges,
         })),
       });
     }
@@ -148,4 +203,9 @@ export async function updateAccountsPayableUseCase(
   });
 
   return updated;
+}
+
+function sameDay(a: Date | null, b: Date | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.getTime() === b.getTime();
 }

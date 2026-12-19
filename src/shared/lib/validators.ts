@@ -23,6 +23,12 @@ export const moneyAmountSchema = z
 /** Data sem horário (ex: dia do caixa, vencimento de conta). */
 export const dateOnlySchema = z.coerce.date();
 
+/** Data opcional: vazio, `null` ou omitido viram `null`. */
+export const optionalDateOnlySchema = z.preprocess(
+  (value) => (value === "" || value === undefined ? null : value),
+  z.coerce.date().nullable(),
+);
+
 /** Texto livre curto, tipicamente descrição de lançamento/conta. */
 export const shortTextSchema = (maxLength = 500) =>
   z.string().trim().max(maxLength).optional();

@@ -39,7 +39,6 @@ import { ApiError } from "@/shared/lib/api-client";
 import { EmptyState } from "@/shared/components/empty-state";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { WhatsAppIcon } from "@/shared/components/whatsapp-icon";
-import { reminderWindowStart } from "../domain/reminder-window";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
@@ -136,8 +135,8 @@ function SortableHead({
 
 /**
  * Indicador de `reminderStatus` na coluna com ícone de WhatsApp no
- * cabeçalho. Critério: PENDING_SEND (o único estado acionável) precisa
- * saltar aos olhos — badge âmbar sólido, mesma cor já usada em outros
+ * cabeçalho. Critério: PENDING_SEND (data chegou, ainda não saiu) e
+ * FAILED (envio automático falhou, só sai pelo botão) precisam saltar aos olhos — badge âmbar sólido, mesma cor já usada em outros
  * pontos do app pra "precisa de atenção". Os demais são discretos de
  * propósito: SENT é só um check pequeno, NOT_DUE é o ícone apagado,
  * NOT_APPLICABLE nem aparece (── igual às outras colunas "vazias" da
@@ -180,7 +179,25 @@ function ReminderStatusIndicator({
           </span>
         </TooltipTrigger>
         <TooltipContent>
-          Dentro da janela do lembrete — ainda não enviado
+          Envio marcado para{" "}
+          {payable.reminderDate && formatDateOnlyBR(payable.reminderDate)} — sai
+          na próxima execução automática
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  if (payable.reminderStatus === "FAILED") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="bg-destructive inline-flex cursor-help rounded-full p-1 text-white">
+            <WhatsAppIcon className="h-3 w-3" />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>
+          O envio automático falhou e não será repetido — envie pelo botão de
+          WhatsApp da conta
         </TooltipContent>
       </Tooltip>
     );
@@ -195,10 +212,8 @@ function ReminderStatusIndicator({
           </span>
         </TooltipTrigger>
         <TooltipContent>
-          Lembrete será enviado a partir de{" "}
-          {formatDateOnlyBR(
-            reminderWindowStart(payable.dueDate, payable.reminderDaysBefore),
-          )}
+          Lembrete será enviado em{" "}
+          {payable.reminderDate && formatDateOnlyBR(payable.reminderDate)}
         </TooltipContent>
       </Tooltip>
     );

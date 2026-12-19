@@ -45,8 +45,7 @@ const updateInput = {
   dueDate: new Date("2026-12-30T00:00:00.000Z"),
   paymentOrigin: "BANCO" as const,
   scope: "SINGLE" as const,
-  reminderEnabled: true,
-  reminderDaysBefore: 5,
+  reminderDate: null,
 };
 
 describe("visibilidade de Contas a Pagar (perfil Administrativo)", () => {

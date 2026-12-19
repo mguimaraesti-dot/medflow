@@ -271,6 +271,12 @@ export function AccountsPayableCards({
                         Enviar lembrete
                       </Badge>
                     )}
+                    {payable.reminderStatus === "FAILED" && (
+                      <Badge className="bg-destructive border-transparent text-white">
+                        <WhatsAppIcon className="h-3 w-3" />
+                        Lembrete falhou
+                      </Badge>
+                    )}
                     {payable.reminderStatus === "SENT" && (
                       <span className="text-success inline-flex items-center gap-1">
                         <WhatsAppIcon className="h-3 w-3" />

@@ -4,7 +4,6 @@ import { PayableAlreadyProcessedError } from "@/core/errors/domain-error";
 import { buildPaginatedResult } from "@/shared/lib/pagination";
 import type { Pagination, PaginatedResult } from "@/shared/lib/pagination";
 import { todayDateOnlyBR } from "@/shared/lib/format";
-import { reminderWindowStart } from "../domain/reminder-window";
 import type {
   AccountsPayableRepository,
   CreateAccountsPayableInput,
@@ -153,42 +152,15 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
           { digitableLine: { contains: filter.search, mode: "insensitive" } },
         ],
       }),
-      // "Pendentes de envio" = reminderStatus PENDING_SEND. status +
-      // reminderEnabled + nunca enviado dão pra filtrar no `where`; só a
-      // janela (dueDate - reminderDaysBefore <= hoje) não dá, por
-      // comparar duas colunas da própria linha — Prisma não expressa
-      // isso sem SQL cru. Ver o filtro em código logo abaixo.
+      // "Pendentes de envio" = reminderStatus PENDING_SEND: PENDENTE, com
+      // data de envio já chegada, nunca enviada e nunca tentada pelo cron.
       ...(filter.pendingReminderOnly && {
         status: "PENDING",
-        reminderEnabled: true,
+        reminderDate: { lte: today },
         lastReminderSentAt: null,
+        reminderAutoAttemptedAt: null,
       }),
     };
-
-    if (filter.pendingReminderOnly) {
-      // Mesmo padrão já usado no cron (run-accounts-payable-reminders.
-      // use-case.ts): busca os candidatos (já bem restritos pelo `where`
-      // acima — uma única organização, PENDING, habilitado, nunca
-      // enviado) e filtra a janela em código, paginando depois. Seguro
-      // porque esse universo é pequeno por natureza (contas pendentes
-      // de uma única clínica).
-      const candidates = await prisma.accountsPayable.findMany({
-        where,
-        include: USER_NAMES_INCLUDE,
-        orderBy: { dueDate: "asc" },
-      });
-      const due = candidates.filter(
-        (row) =>
-          today >= reminderWindowStart(row.dueDate, row.reminderDaysBefore),
-      );
-      const start = (pagination.page - 1) * pagination.pageSize;
-      const pageRows = due.slice(start, start + pagination.pageSize);
-      return buildPaginatedResult(
-        pageRows.map(toDomain),
-        due.length,
-        pagination,
-      );
-    }
 
     const [rows, total] = await Promise.all([
       prisma.accountsPayable.findMany({
@@ -222,8 +194,8 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
         recurringBillId: data.recurringBillId,
         occurrenceNumber: data.occurrenceNumber,
         createdByUserId: data.createdByUserId,
-        reminderEnabled: data.reminderEnabled,
-        reminderDaysBefore: data.reminderDaysBefore,
+        reminderDate: data.reminderDate ?? null,
+        reminderEnabled: Boolean(data.reminderDate),
       },
       include: USER_NAMES_INCLUDE,
     });
@@ -258,8 +230,8 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
         recurringBillId: item.recurringBillId,
         occurrenceNumber: item.occurrenceNumber,
         createdByUserId: item.createdByUserId,
-        reminderEnabled: item.reminderEnabled,
-        reminderDaysBefore: item.reminderDaysBefore,
+        reminderDate: item.reminderDate ?? null,
+        reminderEnabled: Boolean(item.reminderDate),
       })),
     });
 
@@ -287,8 +259,9 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
         paymentOrigin: data.paymentOrigin,
         barcode: data.barcode,
         pixKey: data.pixKey,
-        reminderEnabled: data.reminderEnabled,
-        reminderDaysBefore: data.reminderDaysBefore,
+        reminderDate: data.reminderDate,
+        reminderEnabled: data.reminderDate !== null,
+        ...(data.resetReminderAttempt && { reminderAutoAttemptedAt: null }),
       },
       include: USER_NAMES_INCLUDE,
     });
@@ -709,18 +682,55 @@ export class PrismaAccountsPayableRepository implements AccountsPayableRepositor
 
   async listPendingForReminders(
     organizationId: string,
+    today: Date,
   ): Promise<AccountsPayable[]> {
     const rows = await prisma.accountsPayable.findMany({
       where: {
         organizationId,
         status: "PENDING",
         deletedAt: null,
-        reminderEnabled: true,
+        reminderDate: { lte: today },
+        lastReminderSentAt: null,
+        reminderAutoAttemptedAt: null,
       },
       include: USER_NAMES_INCLUDE,
       orderBy: { dueDate: "asc" },
     });
     return rows.map(toDomain);
+  }
+
+  async claimReminderAutoSend(id: string, attemptedAt: Date): Promise<boolean> {
+    // UPDATE condicional = reserva atômica no Postgres: duas execuções
+    // simultâneas do cron nunca ganham a mesma conta (só uma linha muda).
+    const result = await prisma.accountsPayable.updateMany({
+      where: {
+        id,
+        status: "PENDING",
+        deletedAt: null,
+        lastReminderSentAt: null,
+        reminderAutoAttemptedAt: null,
+      },
+      data: { reminderAutoAttemptedAt: attemptedAt },
+    });
+    return result.count === 1;
+  }
+
+  async setReminderDates(
+    updates: { id: string; reminderDate: Date | null }[],
+  ): Promise<void> {
+    if (updates.length === 0) return;
+    await prisma.$transaction(
+      updates.map(({ id, reminderDate }) =>
+        prisma.accountsPayable.update({
+          where: { id },
+          data: {
+            reminderDate,
+            reminderEnabled: reminderDate !== null,
+            reminderAutoAttemptedAt: null,
+          },
+        }),
+      ),
+    );
   }
 
   async touchReminderSent(
