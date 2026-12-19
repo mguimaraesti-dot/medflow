@@ -89,8 +89,11 @@ export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
  *   Ajuste Manual/Retirada. Contas a Pagar: cadastra e edita contas
  *   (e cadastra beneficiário pelo atalho do formulário), mas sem
  *   `PAYABLE_READ_ALL` — não vê contas pagas/canceladas nem as
- *   categorias Salários, Salário + beneficio, Freelancer e Repasse — e sem
- *   PAY/DELETE (não paga, não cancela, não exclui). Sem DASHBOARD_READ
+ *   categorias Salários, Salário + beneficio, Freelancer e Repasse.
+ *   Confirma pagamento, cancela e envia lembrete de WhatsApp
+ *   (`PAYABLE_PAY`, pedido explícito) — sempre só nas contas que enxerga
+ *   (as rotas por id aplicam a mesma barreira de visibilidade). Não
+ *   exclui (sem `PAYABLE_DELETE`). Sem DASHBOARD_READ
  *   → sem Dashboard/Relatórios e sem acesso ao relatorio-exames.
  */
 export const ROLE_PERMISSIONS: Record<
@@ -190,6 +193,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.CASH_REGISTER_READ,
     PERMISSIONS.PAYABLE_CREATE,
     PERMISSIONS.PAYABLE_READ,
+    PERMISSIONS.PAYABLE_PAY,
     PERMISSIONS.TREASURY_SANGRIA,
     PERMISSIONS.TREASURY_CONFIRM_MOVEMENT,
   ],

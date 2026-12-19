@@ -9,6 +9,8 @@ import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/inf
 import { PrismaOrganizationSettingsRepository } from "@/features/organization-settings/infrastructure/prisma-organization-settings.repository";
 import { PrismaSupplierRepository } from "@/features/suppliers/infrastructure/prisma-supplier.repository";
 import { ZapiWhatsAppMessaging } from "@/features/accounts-payable/infrastructure/zapi-whatsapp-messaging";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
+import { assertAccountsPayableVisibleUseCase } from "@/features/accounts-payable/application/assert-accounts-payable-visible.use-case";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 const organizationSettingsRepository =
@@ -38,6 +40,15 @@ export async function POST(
       );
     }
     const { id } = await params;
+
+    // Perfil Administrativo: conta de categoria restrita (ou já paga/
+    // cancelada) responde 404 — mesma barreira das demais rotas por id.
+    await assertAccountsPayableVisibleUseCase(
+      id,
+      user.organizationId,
+      resolveAccountsPayableVisibility(user.permissions),
+      { accountsPayableRepository },
+    );
 
     await sendAccountsPayableWhatsAppReminderUseCase(
       id,

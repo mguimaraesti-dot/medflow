@@ -24,10 +24,10 @@ describe("Perfil Administrativo", () => {
     expect(administrative).not.toContain(PERMISSIONS.CASH_FLOW_REVERSE);
   });
 
-  it("cadastra/edita Contas a Pagar mas não paga, não exclui e não tem visão completa", () => {
+  it("cadastra, edita, paga, cancela e lembra — mas não exclui e não tem visão completa", () => {
     expect(administrative).toContain(PERMISSIONS.PAYABLE_READ);
     expect(administrative).toContain(PERMISSIONS.PAYABLE_CREATE);
-    expect(administrative).not.toContain(PERMISSIONS.PAYABLE_PAY);
+    expect(administrative).toContain(PERMISSIONS.PAYABLE_PAY);
     expect(administrative).not.toContain(PERMISSIONS.PAYABLE_DELETE);
     expect(administrative).not.toContain(PERMISSIONS.PAYABLE_READ_ALL);
   });

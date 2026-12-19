@@ -8,6 +8,8 @@ import { toAccountsPayableResponseDTO } from "@/features/accounts-payable/applic
 import { payAccountsPayableUseCase } from "@/features/accounts-payable/application/pay-accounts-payable.use-case";
 import { PrismaAccountsPayableRepository } from "@/features/accounts-payable/infrastructure/prisma-accounts-payable.repository";
 import { PrismaSafeRepository } from "@/features/treasury/infrastructure/prisma-safe.repository";
+import { resolveAccountsPayableVisibility } from "@/features/accounts-payable/application/resolve-accounts-payable-visibility";
+import { assertAccountsPayableVisibleUseCase } from "@/features/accounts-payable/application/assert-accounts-payable-visible.use-case";
 
 const accountsPayableRepository = new PrismaAccountsPayableRepository();
 const safeRepository = new PrismaSafeRepository();
@@ -24,6 +26,15 @@ export async function POST(
       throw new ForbiddenError("pagar conta sem organização vinculada");
     }
     const { id } = await params;
+
+    // Perfil Administrativo: conta de categoria restrita (ou já paga/
+    // cancelada) responde 404 — mesma barreira das demais rotas por id.
+    await assertAccountsPayableVisibleUseCase(
+      id,
+      user.organizationId,
+      resolveAccountsPayableVisibility(user.permissions),
+      { accountsPayableRepository },
+    );
 
     const result = await payAccountsPayableUseCase(
       id,
