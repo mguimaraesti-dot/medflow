@@ -5,7 +5,7 @@
  * - `OPEN_ONLY`: só contas em aberto (status PENDING — pendentes e
  *   vencidas, já que OVERDUE nunca é persistido) e fora das categorias
  *   restritas. Perfil Administrativo: não vê contas pagas/canceladas
- *   nem Salários/Salário + beneficio/Freelancer.
+ *   nem as categorias de `RESTRICTED_PAYABLE_CATEGORY_IDS`.
  *
  * TypeScript puro — quem monta o valor a partir das permissões é
  * `application/resolve-accounts-payable-visibility.ts`.

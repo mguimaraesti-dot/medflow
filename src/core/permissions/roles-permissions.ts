@@ -89,7 +89,7 @@ export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
  *   Ajuste Manual/Retirada. Contas a Pagar: cadastra e edita contas
  *   (e cadastra beneficiário pelo atalho do formulário), mas sem
  *   `PAYABLE_READ_ALL` — não vê contas pagas/canceladas nem as
- *   categorias Salários, Salário + beneficio e Freelancer — e sem
+ *   categorias Salários, Salário + beneficio, Freelancer e Repasse — e sem
  *   PAY/DELETE (não paga, não cancela, não exclui). Sem DASHBOARD_READ
  *   → sem Dashboard/Relatórios e sem acesso ao relatorio-exames.
  */

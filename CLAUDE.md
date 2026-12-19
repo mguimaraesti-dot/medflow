@@ -120,7 +120,7 @@ Perfis: Administrador, Proprietário, Secretária, Financeiro, Contador.
 - Secretária: lança entradas/saídas e cadastra contas a pagar, **não** confirma pagamento nem fecha/estorna caixa.
 - Financeiro/Proprietário: lançam, estornam, fecham caixa, confirmam pagamento.
 - Admin: reabre caixa, gerencia usuários.
-- Administrativo: só Caixa Recepção (como a Recepcionista), Contas a Pagar e Tesouraria (vê, recebe sangria, confirma conferência). Em Contas a Pagar cadastra/edita, mas sem `payable:read-all`: só vê contas em aberto e nunca as categorias de `core/permissions/restricted-payable-categories.ts` (Salários, Salário + beneficio, Freelancer). Filtro aplicado no backend (`accounts-payable-visibility.ts`) em listagem, resumo, detalhe, anexos, auditoria, recorrências, cadastro e edição. Na Tesouraria, a lista de movimentações também esconde dele os pagamentos dessas categorias (saldo e totais do Cofre continuam completos).
+- Administrativo: só Caixa Recepção (como a Recepcionista), Contas a Pagar e Tesouraria (vê, recebe sangria, confirma conferência). Em Contas a Pagar cadastra/edita, mas sem `payable:read-all`: só vê contas em aberto e nunca as categorias de `core/permissions/restricted-payable-categories.ts` (Salários, Salário + beneficio, Freelancer, Repasse). Filtro aplicado no backend (`accounts-payable-visibility.ts`) em listagem, resumo, detalhe, anexos, auditoria, recorrências, cadastro e edição. Na Tesouraria, a lista de movimentações também esconde dele os pagamentos dessas categorias (saldo e totais do Cofre continuam completos).
 - Autorização é sempre decidida no backend; frontend só reflete visualmente.
 
 ## Acesso ao relatorio-exames — derivado daqui, sem cadastro paralelo
