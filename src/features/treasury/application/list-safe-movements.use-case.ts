@@ -11,6 +11,8 @@ export async function listSafeMovementsUseCase(
   input: ListSafeMovementsInput,
   organizationId: string,
   deps: Deps,
+  /** Categorias de Contas a Pagar cujos pagamentos o usuário não vê (perfil Administrativo). */
+  excludedAccountsPayableCategoryIds: readonly string[] = [],
 ): Promise<PaginatedResult<SafeMovement>> {
   return deps.safeMovementRepository.list(
     {
@@ -20,6 +22,7 @@ export async function listSafeMovementsUseCase(
       search: input.search,
       createdAtFrom: input.createdAtFrom,
       createdAtTo: input.createdAtTo,
+      excludedAccountsPayableCategoryIds,
     },
     { page: input.page, pageSize: input.pageSize },
   );

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "@/core/permissions/rbac.middleware";
 import { PERMISSIONS } from "@/core/permissions/roles-permissions";
+import { RESTRICTED_PAYABLE_CATEGORY_IDS } from "@/core/permissions/restricted-payable-categories";
 import { handleApiError } from "@/core/errors/error-handler";
 import { ForbiddenError } from "@/core/errors/domain-error";
 import { generateRequestId } from "@/core/utils/request-id";
@@ -25,9 +26,14 @@ export async function GET(request: NextRequest) {
     const searchParams = Object.fromEntries(request.nextUrl.searchParams);
     const input = listSafeMovementsSchema.parse(searchParams);
 
-    const result = await listSafeMovementsUseCase(input, user.organizationId, {
-      safeMovementRepository,
-    });
+    const result = await listSafeMovementsUseCase(
+      input,
+      user.organizationId,
+      { safeMovementRepository },
+      user.permissions.includes(PERMISSIONS.PAYABLE_READ_ALL)
+        ? []
+        : RESTRICTED_PAYABLE_CATEGORY_IDS,
+    );
 
     return NextResponse.json({
       data: {

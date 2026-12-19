@@ -77,8 +77,26 @@ export class PrismaSafeMovementRepository implements SafeMovementRepository {
     filter: ListSafeMovementsFilter,
     pagination: Pagination,
   ): Promise<PaginatedResult<SafeMovement>> {
+    const excludedCategoryIds = filter.excludedAccountsPayableCategoryIds ?? [];
     const where: Prisma.SafeMovementWhereInput = {
       organizationId: filter.organizationId,
+      // Em `AND` pra não colidir com o `OR` da busca. Movimentação sem
+      // conta vinculada (sangria, ajuste, handoff) sempre passa.
+      AND:
+        excludedCategoryIds.length > 0
+          ? [
+              {
+                OR: [
+                  { relatedAccountsPayableId: null },
+                  {
+                    relatedAccountsPayable: {
+                      is: { categoryId: { notIn: [...excludedCategoryIds] } },
+                    },
+                  },
+                ],
+              },
+            ]
+          : [],
       ...(filter.types &&
         filter.types.length > 0 && { type: { in: filter.types } }),
       ...(filter.status && { status: filter.status }),

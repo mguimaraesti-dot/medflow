@@ -43,6 +43,7 @@ describe("listSafeMovementsUseCase", () => {
         search: "recepção",
         createdAtFrom,
         createdAtTo,
+        excludedAccountsPayableCategoryIds: [],
       },
       { page: 1, pageSize: 20 },
     );
