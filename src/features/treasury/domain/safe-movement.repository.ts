@@ -28,7 +28,7 @@ export interface ListSafeMovementsFilter {
   search?: string;
   /**
    * Esconde pagamentos de Contas a Pagar dessas categorias (perfil
-   * Administrativo não vê Salários/Salário + beneficio/Freelancer).
+   * Administrativo não vê as categorias de RESTRICTED_PAYABLE_CATEGORY_IDS).
    * Só afeta a listagem — saldo e totais do Cofre continuam completos.
    */
   excludedAccountsPayableCategoryIds?: readonly string[];

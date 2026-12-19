@@ -58,12 +58,12 @@ describe("Perfil Administrativo", () => {
     }
   });
 
-  it("resolve visão OPEN_ONLY com as 3 categorias restritas", () => {
+  it("resolve visão OPEN_ONLY com as 4 categorias restritas", () => {
     expect(resolveAccountsPayableVisibility(administrative)).toEqual({
       kind: "OPEN_ONLY",
       excludedCategoryIds: RESTRICTED_PAYABLE_CATEGORY_IDS,
     });
-    expect(RESTRICTED_PAYABLE_CATEGORY_IDS).toHaveLength(3);
+    expect(RESTRICTED_PAYABLE_CATEGORY_IDS).toHaveLength(4);
     expect(resolveAccountsPayableVisibility(ROLE_PERMISSIONS.ADMIN)).toEqual({
       kind: "ALL",
     });
